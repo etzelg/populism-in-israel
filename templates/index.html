@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Knesset Committee Statements</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+
+        header {
+            background: #1a365d;
+            color: white;
+            padding: 24px 0;
+            margin-bottom: 24px;
+        }
+        header h1 { font-size: 1.5rem; }
+        header p { opacity: 0.8; margin-top: 4px; }
+
+        /* Stats bar */
+        .stats-bar {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            padding: 16px 24px;
+            flex: 1;
+            min-width: 140px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .stat-card .number {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #1a365d;
+        }
+        .stat-card .label { font-size: 0.85rem; color: #666; }
+
+        /* Filters */
+        .filters {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .filters h2 { font-size: 1.1rem; margin-bottom: 12px; }
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .filter-grid label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 4px;
+            color: #555;
+        }
+        .filter-grid input, .filter-grid select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+        .search-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .search-row input {
+            flex: 1;
+            padding: 10px 14px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .btn-primary { background: #2b6cb0; color: white; }
+        .btn-primary:hover { background: #2c5282; }
+        .btn-secondary { background: #e2e8f0; color: #333; }
+        .btn-secondary:hover { background: #cbd5e0; }
+
+        /* Results */
+        .results {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .statement-card {
+            padding: 16px 20px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .statement-card:hover { background: #fafbfc; }
+        .statement-meta {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            font-size: 0.82rem;
+            color: #666;
+            margin-bottom: 8px;
+        }
+        .statement-meta span { display: inline-flex; align-items: center; gap: 4px; }
+        .statement-meta .speaker {
+            font-weight: 700;
+            color: #1a365d;
+            font-size: 0.9rem;
+        }
+        .statement-meta .party {
+            background: #ebf4ff;
+            color: #2b6cb0;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .statement-meta .chair-badge {
+            background: #f0fff4;
+            color: #276749;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .statement-text {
+            font-size: 0.92rem;
+            direction: rtl;
+            text-align: right;
+            max-height: 120px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+        }
+        .statement-text.expanded { max-height: none; }
+        .statement-text:not(.expanded)::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: linear-gradient(transparent, white);
+        }
+        .word-count { font-size: 0.8rem; color: #999; margin-top: 6px; }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            padding: 20px;
+        }
+        .pagination button {
+            padding: 8px 14px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            cursor: pointer;
+        }
+        .pagination button.active {
+            background: #2b6cb0;
+            color: white;
+            border-color: #2b6cb0;
+        }
+        .pagination button:disabled { opacity: 0.5; cursor: default; }
+
+        .loading { text-align: center; padding: 40px; color: #999; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #999; }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 0;
+            margin-bottom: 24px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        .tab {
+            padding: 10px 24px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #666;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+        }
+        .tab.active { color: #2b6cb0; border-bottom-color: #2b6cb0; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>Knesset Committee Statements Database</h1>
+            <p>Browse and search Israeli parliamentary committee transcripts (2015&ndash;2024)</p>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- Stats -->
+        <div class="stats-bar">
+            <div class="stat-card">
+                <div class="number" id="stat-statements">{{ stats.statements | default(0) }}</div>
+                <div class="label">Statements</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-sessions">{{ stats.sessions | default(0) }}</div>
+                <div class="label">Sessions</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-speakers">{{ stats.speakers | default(0) }}</div>
+                <div class="label">Speakers</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-committees">{{ stats.committees | default(0) }}</div>
+                <div class="label">Committees</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="stat-parties">{{ stats.parties | default(0) }}</div>
+                <div class="label">Parties</div>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <div class="tab active" data-tab="search">Search &amp; Browse</div>
+            <div class="tab" data-tab="stats">Statistics</div>
+        </div>
+
+        <!-- Search tab -->
+        <div class="tab-content active" id="tab-search">
+            <div class="filters">
+                <div class="search-row">
+                    <input type="text" id="search-query" placeholder="Full-text search (Hebrew or English)...">
+                    <button class="btn btn-primary" onclick="doSearch()">Search</button>
+                    <button class="btn btn-secondary" onclick="clearFilters()">Clear</button>
+                    <a href="/api/export/csv" id="export-link" class="btn btn-secondary" style="text-decoration:none;">Export CSV</a>
+                </div>
+                <div class="filter-grid">
+                    <div>
+                        <label>Committee</label>
+                        <select id="filter-committee">
+                            <option value="">All committees</option>
+                            {% for c in committees %}
+                            <option value="{{ c.name }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label>Speaker</label>
+                        <input type="text" id="filter-speaker" placeholder="Speaker name...">
+                    </div>
+                    <div>
+                        <label>Party</label>
+                        <select id="filter-party">
+                            <option value="">All parties</option>
+                            {% for p in parties %}
+                            <option value="{{ p.name }}">{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label>Knesset</label>
+                        <select id="filter-knesset">
+                            <option value="">All</option>
+                            <option value="20">20 (2015-2019)</option>
+                            <option value="21">21 (2019)</option>
+                            <option value="22">22 (2019-2020)</option>
+                            <option value="23">23 (2020-2021)</option>
+                            <option value="24">24 (2021-2022)</option>
+                            <option value="25">25 (2022-2024)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Date from</label>
+                        <input type="date" id="filter-date-from" value="2015-01-01">
+                    </div>
+                    <div>
+                        <label>Date to</label>
+                        <input type="date" id="filter-date-to" value="2024-12-31">
+                    </div>
+                    <div>
+                        <label>Min words</label>
+                        <input type="number" id="filter-min-words" placeholder="e.g. 50">
+                    </div>
+                    <div>
+                        <label>&nbsp;</label>
+                        <label style="font-weight:normal">
+                            <input type="checkbox" id="filter-chairman"> Chairman only
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <div class="results" id="results">
+                <div class="results-header">
+                    <span id="results-count">Loading...</span>
+                </div>
+                <div id="results-list"></div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+
+        <!-- Stats tab -->
+        <div class="tab-content" id="tab-stats">
+            <div id="stats-content" class="loading">Loading statistics...</div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        const perPage = 50;
+
+        // Tab switching
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+                if (tab.dataset.tab === 'stats') loadStats();
+            });
+        });
+
+        function buildParams() {
+            const p = new URLSearchParams();
+            const q = document.getElementById('search-query').value.trim();
+            if (q) p.set('q', q);
+
+            const committee = document.getElementById('filter-committee').value;
+            if (committee) p.set('committee', committee);
+
+            const speaker = document.getElementById('filter-speaker').value.trim();
+            if (speaker) p.set('speaker', speaker);
+
+            const party = document.getElementById('filter-party').value;
+            if (party) p.set('party', party);
+
+            const knesset = document.getElementById('filter-knesset').value;
+            if (knesset) p.set('knesset', knesset);
+
+            const dateFrom = document.getElementById('filter-date-from').value;
+            if (dateFrom) p.set('date_from', dateFrom);
+
+            const dateTo = document.getElementById('filter-date-to').value;
+            if (dateTo) p.set('date_to', dateTo);
+
+            const minWords = document.getElementById('filter-min-words').value;
+            if (minWords) p.set('min_words', minWords);
+
+            if (document.getElementById('filter-chairman').checked)
+                p.set('chairman_only', 'true');
+
+            return p;
+        }
+
+        async function doSearch(page) {
+            currentPage = page || 1;
+            const p = buildParams();
+            p.set('page', currentPage);
+            p.set('per_page', perPage);
+
+            // Update export link
+            const exportParams = buildParams();
+            document.getElementById('export-link').href = '/api/export/csv?' + exportParams.toString();
+
+            document.getElementById('results-list').innerHTML = '<div class="loading">Searching...</div>';
+
+            try {
+                const resp = await fetch('/api/statements?' + p.toString());
+                const data = await resp.json();
+                renderResults(data);
+            } catch (e) {
+                document.getElementById('results-list').innerHTML =
+                    '<div class="empty-state">Error loading results. Is the database populated?</div>';
+            }
+        }
+
+        function renderResults(data) {
+            document.getElementById('results-count').textContent =
+                `${data.total.toLocaleString()} statements found (page ${data.page} of ${data.pages})`;
+
+            if (data.results.length === 0) {
+                document.getElementById('results-list').innerHTML =
+                    '<div class="empty-state">No statements found. Try adjusting your filters.</div>';
+                document.getElementById('pagination').innerHTML = '';
+                return;
+            }
+
+            let html = '';
+            for (const r of data.results) {
+                html += `
+                <div class="statement-card">
+                    <div class="statement-meta">
+                        <span class="speaker">${esc(r.speaker_name)}</span>
+                        ${r.party_name ? `<span class="party">${esc(r.party_name)}</span>` : ''}
+                        ${r.is_chairman ? '<span class="chair-badge">Chair</span>' : ''}
+                        <span>${esc(r.date)}</span>
+                        <span>${esc(r.committee_name)}</span>
+                        ${r.session_title ? `<span>Topic: ${esc(r.session_title)}</span>` : ''}
+                        ${r.chairman_name ? `<span>Chairman: ${esc(r.chairman_name)}</span>` : ''}
+                    </div>
+                    <div class="statement-text" onclick="this.classList.toggle('expanded')">${esc(r.text)}</div>
+                    <div class="word-count">${r.word_count} words &middot; ${r.sentence_count} sentences</div>
+                </div>`;
+            }
+            document.getElementById('results-list').innerHTML = html;
+
+            // Pagination
+            let phtml = '';
+            phtml += `<button ${data.page <= 1 ? 'disabled' : ''} onclick="doSearch(${data.page - 1})">Prev</button>`;
+            const start = Math.max(1, data.page - 3);
+            const end = Math.min(data.pages, data.page + 3);
+            for (let i = start; i <= end; i++) {
+                phtml += `<button class="${i === data.page ? 'active' : ''}" onclick="doSearch(${i})">${i}</button>`;
+            }
+            phtml += `<button ${data.page >= data.pages ? 'disabled' : ''} onclick="doSearch(${data.page + 1})">Next</button>`;
+            document.getElementById('pagination').innerHTML = phtml;
+        }
+
+        function esc(s) {
+            if (!s) return '';
+            const div = document.createElement('div');
+            div.textContent = s;
+            return div.innerHTML;
+        }
+
+        function clearFilters() {
+            document.getElementById('search-query').value = '';
+            document.getElementById('filter-committee').value = '';
+            document.getElementById('filter-speaker').value = '';
+            document.getElementById('filter-party').value = '';
+            document.getElementById('filter-knesset').value = '';
+            document.getElementById('filter-date-from').value = '2015-01-01';
+            document.getElementById('filter-date-to').value = '2024-12-31';
+            document.getElementById('filter-min-words').value = '';
+            document.getElementById('filter-chairman').checked = false;
+            doSearch(1);
+        }
+
+        // Enter key triggers search
+        document.getElementById('search-query').addEventListener('keydown', e => {
+            if (e.key === 'Enter') doSearch(1);
+        });
+
+        async function loadStats() {
+            const el = document.getElementById('stats-content');
+            el.innerHTML = '<div class="loading">Loading statistics...</div>';
+
+            try {
+                const resp = await fetch('/api/stats');
+                const data = await resp.json();
+                renderStats(data);
+            } catch (e) {
+                el.innerHTML = '<div class="empty-state">Error loading statistics.</div>';
+            }
+        }
+
+        function renderStats(data) {
+            let html = '<div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">';
+
+            // Top speakers
+            html += '<div class="stat-card"><h3 style="margin-bottom:12px;">Top Speakers (by word count)</h3><table style="width:100%;font-size:0.85rem;">';
+            html += '<tr style="text-align:left;"><th>Speaker</th><th>Words</th><th>Statements</th></tr>';
+            for (const s of (data.top_speakers || []).slice(0, 15)) {
+                html += `<tr><td>${esc(s.name)}</td><td>${s.total_words?.toLocaleString()}</td><td>${s.statement_count?.toLocaleString()}</td></tr>`;
+            }
+            html += '</table></div>';
+
+            // Committees
+            html += '<div class="stat-card"><h3 style="margin-bottom:12px;">Committees (by statements)</h3><table style="width:100%;font-size:0.85rem;">';
+            html += '<tr style="text-align:left;"><th>Committee</th><th>Statements</th><th>Words</th></tr>';
+            for (const c of (data.committees || []).slice(0, 15)) {
+                html += `<tr><td style="direction:rtl;text-align:right;">${esc(c.name)}</td><td>${c.statement_count?.toLocaleString()}</td><td>${c.total_words?.toLocaleString()}</td></tr>`;
+            }
+            html += '</table></div>';
+
+            // Parties
+            html += '<div class="stat-card"><h3 style="margin-bottom:12px;">Parties (by word count)</h3><table style="width:100%;font-size:0.85rem;">';
+            html += '<tr style="text-align:left;"><th>Party</th><th>Words</th><th>Statements</th></tr>';
+            for (const p of (data.parties || []).slice(0, 15)) {
+                html += `<tr><td style="direction:rtl;text-align:right;">${esc(p.name)}</td><td>${p.total_words?.toLocaleString()}</td><td>${p.statement_count?.toLocaleString()}</td></tr>`;
+            }
+            html += '</table></div>';
+
+            // Summary
+            html += `<div class="stat-card">
+                <h3 style="margin-bottom:12px;">Summary</h3>
+                <p>Total statements: <strong>${data.total_statements?.toLocaleString()}</strong></p>
+                <p>Total sessions: <strong>${data.total_sessions?.toLocaleString()}</strong></p>
+                <p>Total words: <strong>${data.total_words?.toLocaleString()}</strong></p>
+                <p>Date range: <strong>${data.date_range?.earliest || 'N/A'}</strong> to <strong>${data.date_range?.latest || 'N/A'}</strong></p>
+            </div>`;
+
+            html += '</div>';
+            document.getElementById('stats-content').innerHTML = html;
+        }
+
+        // Initial load
+        doSearch(1);
+    </script>
+</body>
+</html>
